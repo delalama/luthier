@@ -827,6 +827,7 @@ app.get("/articles/:slug", async (req, res, next) => {
       )
       .join("");
 
+    const csrfToken = getCsrfToken(req);
     const content = `
       <article class="article">
         <h1>${esc(article.title)}</h1>
@@ -839,6 +840,16 @@ app.get("/articles/:slug", async (req, res, next) => {
         ${gallery ? `<h3>Fotos por URL</h3><section class="photos">${gallery}</section>` : ""}
         <div class="actions">
           ${isAuthenticated(req) ? `<a class="button" href="/articles/${esc(article.slug)}/edit">Editar</a>` : ""}
+          ${
+            isAuthenticated(req)
+              ? `<form class="inline-form" method="POST" action="${withCsrfQuery(
+                  `/articles/${esc(article.slug)}/delete`,
+                  csrfToken
+                )}" onsubmit="return confirm('¿Seguro que quieres eliminar este articulo?');"><input type="hidden" name="_csrf" value="${esc(
+                  csrfToken
+                )}" /><button class="danger" type="submit">Eliminar</button></form>`
+              : ""
+          }
           <a class="button ghost" href="/">Volver</a>
         </div>
       </article>
@@ -904,15 +915,8 @@ app.get("/articles/:slug/edit", requireAuth, async (req, res, next) => {
             <input id="imgHeight" type="text" placeholder="alto opcional (ej: 240px)" />
           </div>
         </label>
-        <section>
-          <p class="meta">Previsualizacion URLs y boton Insertar en cursor:</p>
-          <div id="urlPreview" class="token-preview"></div>
-        </section>
-        <section>
-          <p class="meta">Previsualizacion subidas nuevas y boton Insertar en cursor:</p>
-          <div id="uploadPreview" class="token-preview"></div>
-        </section>
-        <p class="meta">Usa una linea con <code>[img:/images/ID|w=100%]</code> o <code>[img:https://...|w=420px|h=220px]</code>.</p>
+      
+        
         <button type="submit">Guardar cambios</button>
       </form>
       <script src="/post-editor.js"></script>
@@ -989,6 +993,21 @@ app.post("/articles/:slug/edit", requireAuth, upload.array("photos", 8), async (
     );
 
     res.redirect(`/articles/${slug}`);
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.post("/articles/:slug/delete", requireAuth, async (req, res, next) => {
+  try {
+    const result = await pool.query("DELETE FROM articles WHERE slug = $1 RETURNING id", [req.params.slug]);
+
+    if (result.rowCount === 0) {
+      res.status(404).send(pageLayout({ req, title: "No encontrado", content: "<p>Articulo no encontrado.</p>" }));
+      return;
+    }
+
+    res.redirect("/");
   } catch (error) {
     next(error);
   }

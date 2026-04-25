@@ -107,6 +107,11 @@ button,
   cursor: pointer;
 }
 
+button.danger,
+.button.danger {
+  background: #a73232;
+}
+
 .button.ghost {
   background: #816947;
 }
